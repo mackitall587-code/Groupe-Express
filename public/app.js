@@ -300,7 +300,7 @@ document.addEventListener('submit', async e => {
   try {
     if (f.id === 'reviewForm') { const [itemType,itemId]=(v.itemTarget||'general|').split('|');const r=await api('/reviews',{method:'POST',body:{rating:Number(v.rating),comment:v.comment,itemType,itemId}});toast(r.message);go('#/avis');nav(); } else if (f.id === 'assistantForm') { const hist=$('#assistantHistory'); hist.insertAdjacentHTML('beforeend',`<div class="assistant-bubble mine">${esc(v.message)}</div>`); const question=v.message; f.reset(); const wait=document.createElement('div');wait.className='assistant-bubble';wait.textContent='Je recherche une réponse…';hist.append(wait);try{const r=await api('/assistant',{method:'POST',body:{message:question}});wait.textContent=r.answer;}catch(err){wait.textContent=err.message;} hist.scrollTop=hist.scrollHeight; } else if (f.id === 'authForm') {
       let body = v; if(S.mode==='register'){if(v.password!==v.confirmPassword)throw new Error('Les deux mots de passe ne correspondent pas.');const file=$('#profilePhoto')?.files?.[0];if(!file)throw new Error('Ajoute une photo de profil.');if(file.size>2*1024*1024)throw new Error('Photo limitée à 2 Mo.');const profileImage=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('Lecture de la photo impossible.'));rd.readAsDataURL(file)});body={...v,profileImage,acceptTerms:!!v.acceptTerms};}
-      const r = await api('/auth/' + S.mode, { method: 'POST', body }); S.user = r.user; await refreshMe();
+      const r = await api('/auth/' + S.mode, { method: 'POST', body }); S.user = r.user; await refreshMe(); offerNotifications();
       toast('Bienvenue ' + S.user.name + ' !'); const nx = S.next || '#/'; S.next = null; go(nx); nav();
     } else if (f.id === 'orderForm') {
       if (!S.user) { S.next = '#/panier'; S.mode = 'login'; vAuth(); return; }
@@ -329,6 +329,7 @@ async function init() {
   if('EventSource' in window){const live=new EventSource('/api/events');live.addEventListener('data-change',refreshSharedCatalogues);live.addEventListener('open',refreshSharedCatalogues);window.addEventListener('pagehide',()=>live.close(),{once:true});}else{setInterval(refreshSharedCatalogues,8000);}
   startReadyChecks();
   maybeInstallNudge();
+  offerNotifications();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReadyOrders(); });
 let deferred; const ib = $('#installBtn');
@@ -337,6 +338,8 @@ function renderInstallGuide(showModal=false){const ios=/iphone|ipad|ipod/i.test(
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; ib.hidden = false; });
 ib.addEventListener('click', async () => { if (!deferred) {go('#/installation');renderInstallGuide(false);return;} deferred.prompt(); await deferred.userChoice; deferred = null; ib.hidden = true; });
 window.addEventListener('appinstalled', () => { ib.hidden = true; localStorage.setItem('gx_install_nudge_seen','1');$('#gxInstallOverlay')?.remove(); });
+function offerNotifications(){if(!isAppInstalled()||!('Notification' in window)||Notification.permission!=='default'||!S.user||sessionStorage.getItem('gx_notification_offer')==='1'||$('#gxNotificationOffer'))return;const panel=document.createElement('div');panel.id='gxNotificationOffer';panel.className='gx-install-overlay';panel.innerHTML='<div class="gx-install-guide"><h2>Autoriser les notifications sur cet appareil</h2><p>Reçois les informations sur tes commandes et les nouveautés.</p><div class="gx-install-actions"><button class="gx-primary" type="button">Autoriser les notifications</button><button class="gx-install-secondary" type="button">Plus tard</button></div></div>';document.body.append(panel);sessionStorage.setItem('gx_notification_offer','1');const [yes,no]=panel.querySelectorAll('button');yes.onclick=async()=>{yes.disabled=true;try{await enableWebPush();panel.remove();toast('Notifications activées.');}catch(err){toast(err.message);yes.disabled=false;}};no.onclick=()=>panel.remove();}
+window.addEventListener('appinstalled',()=>setTimeout(offerNotifications,500));
 function maybeInstallNudge(){if(isAppInstalled()||localStorage.getItem('gx_install_nudge_seen')==='1')return;setTimeout(()=>{if(isAppInstalled()||localStorage.getItem('gx_install_nudge_seen')==='1'||document.querySelector('#gxInstallOverlay'))return;renderInstallGuide(true);},2600);}
 
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
