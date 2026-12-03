@@ -1,4 +1,4 @@
-const V='18.7.0',CACHE='gx-v'+V;
+const V='19.0.0',CACHE='gx-v'+V;
 const SHELL=['/','/styles.css?v='+V,'/splash.css?v='+V,'/splash.js','/app.js?v='+V,'/manifest.webmanifest','/offline.html','/assets/groupe-express-logo-mark.png','/icons/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('gx-v')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
